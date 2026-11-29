@@ -37,8 +37,20 @@ jobs:
       - name: Parser tests
         run: npm test
 
+      - name: Fetch the published schedule
+        # A source that fails keeps its last published ice (scraper/carry.js). If the published file can't be read,
+        # stop here: the live site stays as it is and the next run tries again, rather than losing that ice for good.
+        env:
+          URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/schedule.json
+        run: |
+          code=$(curl -sS --retry 3 --retry-all-errors -m 30 -o "$RUNNER_TEMP/previous.json" -w '%{http_code}' "$URL?run=$GITHUB_RUN_ID")
+          if [ "$code" = 404 ]; then rm -f "$RUNNER_TEMP/previous.json"; echo "Nothing published yet."
+          elif [ "$code" != 200 ]; then echo "::error::could not read the published schedule (HTTP $code)"; exit 1; fi
+
       - name: Scrape schedule
         # Exits non-zero if any single source fails; verify.js decides whether that's fatal.
+        env:
+          PREVIOUS_SCHEDULE: ${{ runner.temp }}/previous.json
         run: npm run scrape || echo "::warning::at least one source failed"
 
       - name: Verify scrape result

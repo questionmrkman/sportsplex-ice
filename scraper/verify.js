@@ -19,7 +19,7 @@ const lines = [
   '### Scrape result',
   `${data.slots.length} slots, generated ${data.generatedAt}`,
   '',
-  ...data.sources.map((s) => `- ${s.ok ? '✅' : '❌'} ${s.name}: ${s.ok ? `${s.count} slots${s.note ? ` (${s.note})` : ''}` : s.error}`),
+  ...data.sources.map((s) => `- ${s.ok ? '✅' : '❌'} ${s.name}: ${s.ok ? `${s.count} slots${s.note ? ` (${s.note})` : ''}` : `${s.error}${s.staleSince ? ` (kept ${s.count} slots from ${s.staleSince})` : ''}`}`),
 ];
 console.log(lines.join('\n'));
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');

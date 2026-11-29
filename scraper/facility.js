@@ -11,6 +11,7 @@ export const GROUPS = [
   { test: (e) => /\bBHI\b/.test(e.event), source: 'bhl' }, // Brampton Hockey
   { test: (e) => /Canadettes/i.test(e.event), source: 'canadettes' },
   { test: (e) => /Inner City Oldtimers/i.test(e.event), source: 'icohl' },
+  { test: (e) => /Coach Phil/i.test(e.event), source: 'coachphil' }, // youth hockey development program
   { test: (e) => /Drop-In/i.test(e.service), source: 'city' }, // shinny + public skate
   { test: (e) => /^Skating/i.test(e.event), source: 'lessons' }, // Learn to Skate
 ];

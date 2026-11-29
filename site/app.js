@@ -26,7 +26,7 @@ const KIND_SINGULAR = {
   stick: 'Stick & puck', program: 'Program', event: 'Event', unused: 'Unused ice',
   booking: 'Ice booking', hold: 'Hold', maintenance: 'Ice maintenance',
 };
-const SHORT = { capitals: 'Capitals', bhl: 'Brampton Hockey', canadettes: 'Canadettes', silverstick: 'Silver Stick', mmeds: 'McLaughlin Meds', tgif: 'TGIF', icohl: 'ICOHL', twonations: '2 Nations', oldboyz: 'Old Boyz', oldtimers: 'Heart Lake', bmrhl: 'BMRHL', lessons: 'Learn to Skate', city: 'City of Brampton', facility: 'Facility schedule' };
+const SHORT = { capitals: 'Capitals', bhl: 'Brampton Hockey', canadettes: 'Canadettes', silverstick: 'Silver Stick', mmeds: 'McLaughlin Meds', tgif: 'TGIF', icohl: 'ICOHL', twonations: '2 Nations', oldboyz: 'Old Boyz', oldtimers: 'Heart Lake', bmrhl: 'BMRHL', coachphil: 'Coach Phil', lessons: 'Learn to Skate', city: 'City of Brampton', facility: 'Facility schedule' };
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -160,6 +160,25 @@ function facetCounts() {
   return { pad: tally('pad', (s) => s.pad), kind: tally('kind', (s) => s.kind), src: tally('src', (s) => s.source) };
 }
 
+/**
+ * Which chips are worth showing: those with something from today onward, plus those with something in the range on screen
+ * (so past schedules can still be filtered). Filters are ignored here, so switching a chip off never hides it.
+ */
+function relevantChips() {
+  const today = torontoNow().date;
+  const shown = new Set(rangeDays());
+  const out = { pad: new Set(), kind: new Set(), src: new Set() };
+  for (const [date, items] of BY_DATE) {
+    if (date < today && !shown.has(date)) continue;
+    for (const { slot } of items) {
+      out.pad.add(slot.pad);
+      out.kind.add(slot.kind);
+      out.src.add(slot.source);
+    }
+  }
+  return out;
+}
+
 // ---- text helpers -------------------------------------------------------------
 
 const cleanTeam = (t) => t.replace(/^\d{2}-\d{2}\s*•\s*/, ''); // drop "26-27 • " season prefix
@@ -175,8 +194,13 @@ function secondary(slot) {
   if (['tournament', 'league', 'lesson', 'booking', 'hold', 'maintenance'].includes(slot.kind)) return slot.detail || '';
   if (slot.kind === 'practice') return 'Practice';
   if (slot.kind === 'unused') return [slot.team, slot.org].filter(Boolean).join(' · ');
-  return slot.spots || slot.price || '';
+  // programs with no spots or price (Coach Phil's free drop-in) show their age group instead
+  return slot.spots || slot.price || (slot.kind === 'program' ? slot.detail || '' : '');
 }
+
+/** Date an ice time was last confirmed, for slots carried over while their source can't be reached; otherwise ''. */
+const lastFetched = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric' });
+const staleNote = (slot) => (slot.staleSince ? `May be out of date (as of ${lastFetched(slot.staleSince)})` : '');
 
 // ---- timeline -----------------------------------------------------------------
 
@@ -253,12 +277,12 @@ function timelineBlock(it, startMin, perMin, showPad) {
   return h('button', {
     type: 'button', class: cls,
     style: `top:${(it.s - startMin) * perMin}px;height:${hgt}px;left:calc(${it.lane * w}% + 3px);width:calc(${w}% - 6px)`,
-    title: `${fmtRange(it)}${padTag} · ${primary(it.slot)}${sec ? ' · ' + sec : ''}`,
+    title: [`${fmtRange(it)}${padTag}`, primary(it.slot), sec, staleNote(it.slot)].filter(Boolean).join(' · '),
     onclick: () => openDetail(it),
   },
     h('span', { class: 't' }, fmtRange(it) + padTag),
     h('span', { class: 'n' }, primary(it.slot)),
-    h('span', { class: 'o' }, [sec, SHORT[it.slot.source]].filter(Boolean).join(' · ')));
+    h('span', { class: 'o' }, [staleNote(it.slot), sec, SHORT[it.slot.source]].filter(Boolean).join(' · ')));
 }
 
 function renderTimeline(root) {
@@ -430,7 +454,7 @@ function renderAgenda(root) {
     for (const it of items) {
       const { slot } = it;
       const past = d === now.date && (it.e ?? it.s + 60) <= now.min;
-      const sub = [secondary(slot), SHORT[slot.source]].filter(Boolean).join(' · ');
+      const sub = [staleNote(slot), secondary(slot), SHORT[slot.source]].filter(Boolean).join(' · ');
       list.append(h('li', {},
         h('button', { type: 'button', class: `ag-row k-${slot.kind}${past ? ' past' : ''}`, onclick: () => openDetail(it) },
           h('span', { class: 'ag-time' }, fmtRange(it)),
@@ -470,6 +494,7 @@ function openDetail(it) {
     slot.spots && ['Availability', slot.spots],
     slot.detail && slot.detail !== secondary(slot) && !['public', 'shinny', 'tournament', 'lesson'].includes(slot.kind) && ['Notes', slot.detail],
     ['Source', slot.org],
+    slot.staleSince && ['Heads up', `${staleNote(slot)}. The source can't be reached right now, so check before you go.`],
   ].filter(Boolean);
   $('#detailBody').replaceChildren(
     h('div', { class: `k-${slot.kind}` },
@@ -503,9 +528,12 @@ function chip(label, on, color, onclick, count) {
     color && h('span', { class: 'sw' }), h('span', { class: 'lbl' }, label), count != null && h('span', { class: 'cnt' }, count));
 }
 
-/** "Select all" / "Deselect all" for one row of chips: shows whichever applies to the row's current state. */
-function bulkToggle(excluded, values) {
-  const allOn = values.every((v) => !excluded.has(v));
+/**
+ * "Select all" / "Deselect all" for one row of chips. The label follows the chips on screen (`shown`); the click applies
+ * to every value, hidden ones included, so "None" still means none after browsing to other dates.
+ */
+function bulkToggle(excluded, values, shown) {
+  const allOn = shown.every((v) => !excluded.has(v));
   return h('button', {
     type: 'button', class: 'link bulk',
     onclick: () => { for (const v of values) allOn ? excluded.add(v) : excluded.delete(v); render(); },
@@ -518,20 +546,26 @@ function renderChips() {
   // Busiest first for the day/week being viewed; ties keep their original order (the sort is stable), empty ones sink.
   const byCount = (m, key) => (a, b) => (m.get(key(b)) || 0) - (m.get(key(a)) || 0);
 
+  // chips with nothing upcoming (and nothing on screen) are hidden to keep the rows tidy
+  const relevant = relevantChips();
+
   // pads stay in numeric order (1-4 is the natural order) but show their counts
+  const pads = PADS.filter((p) => relevant.pad.has(p));
   $('#padChips').replaceChildren(
-    ...PADS.map((p) => chip(`Pad ${p}`, !state.xp.has(p), null, () => toggle(state.xp, p), counts.pad.get(p) || 0)),
-    bulkToggle(state.xp, PADS));
+    ...pads.map((p) => chip(`Pad ${p}`, !state.xp.has(p), null, () => toggle(state.xp, p), counts.pad.get(p) || 0)),
+    bulkToggle(state.xp, PADS, pads));
   const present = new Set(DATA.slots.map((s) => s.kind));
   const kinds = Object.entries(KINDS).filter(([k]) => present.has(k));
+  const shownKinds = kinds.filter(([k]) => relevant.kind.has(k));
   $('#kindChips').replaceChildren(
-    ...[...kinds].sort(byCount(counts.kind, ([k]) => k))
+    ...[...shownKinds].sort(byCount(counts.kind, ([k]) => k))
       .map(([k, label]) => chip(label, !state.xk.has(k), KIND_VAR(k), () => toggle(state.xk, k), counts.kind.get(k) || 0)),
-    bulkToggle(state.xk, kinds.map(([k]) => k)));
+    bulkToggle(state.xk, kinds.map(([k]) => k), shownKinds.map(([k]) => k)));
+  const shownSources = DATA.sources.filter((s) => relevant.src.has(s.id));
   $('#srcChips').replaceChildren(
-    ...[...DATA.sources].sort(byCount(counts.src, (s) => s.id))
+    ...[...shownSources].sort(byCount(counts.src, (s) => s.id))
       .map((s) => chip(SHORT[s.id] || s.name, !state.xs.has(s.id), `var(--src-${s.id}, var(--src-other))`, () => toggle(state.xs, s.id), counts.src.get(s.id) || 0)),
-    bulkToggle(state.xs, DATA.sources.map((s) => s.id)));
+    bulkToggle(state.xs, DATA.sources.map((s) => s.id), shownSources.map((s) => s.id)));
 }
 
 function relTime(iso) {
@@ -557,7 +591,9 @@ function renderMeta() {
   $('#sources').replaceChildren(...DATA.sources.map((s) => h('li', {},
     h('span', { class: 'st' }, s.ok ? '✓' : '✗'),
     s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.name) : s.name,
-    s.ok ? ` — ${s.count} slots${last[s.id] ? ` through ${shortDate(last[s.id])}` : ''}` : ` — failed (${s.error})`,
+    s.ok ? ` — ${s.count} slots${last[s.id] ? ` through ${shortDate(last[s.id])}` : ''}`
+      : s.staleSince ? ` — can't be reached (${s.error}); showing ${s.count} slots from ${lastFetched(s.staleSince)}, which may be out of date`
+        : ` — failed (${s.error})`,
     s.ok && s.note && !s.url ? h('div', { class: 'src-note' }, s.note) : null)));
 }
 

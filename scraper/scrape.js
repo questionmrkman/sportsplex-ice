@@ -10,6 +10,8 @@ import {
 } from './sources.js';
 import { facilitySlots } from './facility.js';
 import { weeklySlots } from './weekly.js';
+import { carryOver } from './carry.js';
+import { parseCoachPhil } from './youth.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT_FILE = path.join(ROOT, 'site', 'data', 'schedule.json');
@@ -58,6 +60,8 @@ export const SOURCES = [
       { start: '21:15', end: '22:15' }, { start: '22:15', end: '23:15' },
     ],
   },
+  // Coach Phil's free youth ice hockey: weekly timetables on a City of Brampton page (see youth.js).
+  { id: 'coachphil', name: 'Coach Phil', type: 'coachphil', url: 'https://www.brampton.ca/EN/residents/Recreation/Programs-Activities/Pages/Brampton-Youth-Hockey.aspx' },
   {
     id: 'city',
     name: 'City of Brampton (Public)',
@@ -229,6 +233,12 @@ async function scrapeIcohl(site) {
   return parseIcohl(await res.text(), site);
 }
 
+async function scrapeCoachPhil(site) {
+  const res = await getText(site.url, { headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' } });
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+  return parseCoachPhil(await res.text(), site, today);
+}
+
 // -- PerfectMind courses (Learn to Skate series) ----------------------------
 
 async function scrapeLessons(site) {
@@ -258,15 +268,16 @@ async function scrapeLessons(site) {
 
 // -- orchestration ----------------------------------------------------------
 
-function finalize(slots) {
+export function finalize(slots) {
   const seen = new Set();
   const out = [];
   for (const s of slots) {
     const { uid, ...slot } = s; // uid only keeps same-looking sessions of different courses apart
-    const key = [s.source, s.date, s.start, s.end, s.pad, s.team, s.title, s.opponent, uid].join('|');
+    // slots carried over from the last good scrape are already de-duplicated and keep their id
+    const key = s.id ?? [s.source, s.date, s.start, s.end, s.pad, s.team, s.title, s.opponent, uid].join('|');
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ id: createHash('sha1').update(key).digest('hex').slice(0, 10), ...slot });
+    out.push({ id: s.id ?? createHash('sha1').update(key).digest('hex').slice(0, 10), ...slot });
   }
   out.sort(
     (a, b) =>
@@ -280,6 +291,17 @@ function finalize(slots) {
 export async function runScrape({ months = 8, days = 75, write = true } = {}) {
   const status = [];
   const all = [];
+  // The last published schedule, used to keep a failing source's ice on the page (see carry.js). CI downloads it to
+  // PREVIOUS_SCHEDULE; locally it's simply the last file written.
+  const previous = await readFile(process.env.PREVIOUS_SCHEDULE || OUT_FILE, 'utf8').then(JSON.parse).catch(() => null);
+  const fail = (site, err) => {
+    const kept = carryOver(previous, site.id);
+    if (kept) all.push(...kept.slots);
+    status.push({
+      id: site.id, name: site.name, url: site.url, ok: false, error: String(err.message || err),
+      count: kept?.slots.length ?? 0, staleSince: kept?.staleSince,
+    });
+  };
 
   await Promise.all(
     SOURCES.filter((s) => s.type !== 'manual').map(async (site) => {
@@ -292,6 +314,8 @@ export async function runScrape({ months = 8, days = 75, write = true } = {}) {
               ? { slots: await scrapeTournament(site), note: null }
               : site.type === 'twonations'
                 ? { slots: await scrapeTwoNations(site), note: null }
+              : site.type === 'coachphil'
+                ? { slots: await scrapeCoachPhil(site), note: null }
               : site.type === 'weekly'
                 ? { slots: weeklySlots(site), note: `Every ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][site.weekday]} ${site.from} to ${site.until}; times supplied by the organizer (no published calendar)` }
               : site.type === 'icohl'
@@ -304,7 +328,7 @@ export async function runScrape({ months = 8, days = 75, write = true } = {}) {
         all.push(...slots);
         status.push({ id: site.id, name: site.name, url: site.url, ok: true, count: slots.length, note, ms: Date.now() - t0 });
       } catch (err) {
-        status.push({ id: site.id, name: site.name, url: site.url, ok: false, error: String(err.message || err), count: 0 });
+        fail(site, err);
       }
     }),
   );
@@ -323,7 +347,7 @@ export async function runScrape({ months = 8, days = 75, write = true } = {}) {
           + (dates.length ? `; extra ice ${dates[0]} to ${dates.at(-1)}` : ''),
       });
     } catch (err) {
-      status.push({ id: site.id, name: site.name, url: site.url, ok: false, error: String(err.message || err), count: 0 });
+      fail(site, err);
     }
   }
 

@@ -15,6 +15,7 @@ Tracks the ice at **Susan Fennell Sportsplex** (Pads 1–4) by combining eleven 
 | hockeyleaguestats.com/tgif | TGIF Men's Hockey games (Fridays; the site doesn't say which pad) | whole season |
 | Men's Old Boyz, Heart Lake Oldtimers (supplied by the organizers) | Weekly Sunday leagues on Pad 4 | Nov 22 2026 – Mar 28 2027 |
 | BMRHL (supplied by the organizers) | Weekly Monday-night men's league on Pad 4, 7:15–11:15 pm | Nov 30 2026 – Mar 28 2027 |
+| brampton.ca Youth Hockey page | Coach Phil's free youth ice hockey (Susan Fennell sessions only) | the date ranges the page publishes |
 | City of Brampton Learn to Skate (PerfectMind) | Skating lessons (3–6, 6–14, 14+, private): every session of each course | current course terms |
 | City of Brampton (PerfectMind) | Public skate, shinny, figure skating | ~2 weeks |
 
@@ -62,6 +63,9 @@ per pad: pad, date, time, event name, service, exactly as printed). It's treated
 - Men's Old Boyz, Heart Lake Oldtimers and BMRHL have no published calendar. Their weekday, pad, time blocks and first/last date
   are typed into `SOURCES` (`type: 'weekly'`, see `scraper/weekly.js`); every week in between becomes slots. To drop a week
   they don't skate, add its date to `skip`; to extend the season, change `until`.
+- Coach Phil comes from the weekly timetables on the City page (`scraper/youth.js`): each Susan Fennell row is repeated
+  on its weekday through the table's date range, minus the page's exclusion dates. Sessions at other rinks are ignored,
+  as are the page's older hidden timetables.
 - Learn to Skate courses come from four City calendars (listed in `SOURCES`). The City publishes each course as a
   series, so every dated session becomes its own slot. Registration status is shown (all are currently "closed" —
   the term has started); lessons use the City's real start/end times.
@@ -71,6 +75,20 @@ per pad: pad, date, time, event name, service, exactly as printed). It's treated
 - Games don't publish an end time, so they're drawn as ~90 minutes and labelled "end time not published".
 - The team sites redirect months ~5 months out to a bot-check page. The scraper stops at that point rather than
   trying to get past it.
+
+## When a source can't be reached
+
+A failing source keeps the ice it listed last time (`scraper/carry.js`), marked "May be out of date (as of …)" on each
+slot, in its details and in the footer, until it can be fetched again. In CI the previous data is the published
+`schedule.json`, downloaded before each scrape; if that download fails the run stops and the live site stays as it is.
+Cancellations made at the source won't show while it's unreachable. A source with no earlier successful data has
+nothing to carry over.
+
+## Filter chips
+
+A Pad, Type or Source chip is hidden once it has nothing from today onward, to keep the rows tidy. It comes back while
+the day, week or month on screen contains its events, so past schedules can still be filtered. A source that is failing
+has no data, so its chip is hidden too; the footer still lists it.
 
 ## Install as a phone app
 
