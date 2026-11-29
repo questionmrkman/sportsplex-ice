@@ -76,6 +76,13 @@ per pad: pad, date, time, event name, service, exactly as printed). It's treated
 - The team sites redirect months ~5 months out to a bot-check page. The scraper stops at that point rather than
   trying to get past it.
 
+## City of Brampton booking site
+
+The City has Queue-it in front of PerfectMind. When nobody is waiting it redirects visitors through and back with a pass
+cookie, so `scraper/pmpage.js` follows redirects while keeping cookies, like a browser. If a real queue holds the
+request, the scraper stops (no waiting-room or challenge handling) and the last good City data is shown until a later
+run gets through.
+
 ## When a source can't be reached
 
 A failing source keeps the ice it listed last time (`scraper/carry.js`), marked "May be out of date (as of …)" on each

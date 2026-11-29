@@ -1,5 +1,12 @@
 # Release notes
 
+## 2026-11-29 (2)
+
+### Fixed
+- City of Brampton public skate / shinny and Learn to Skate load again. The City's booking site now sends visitors
+  through Queue-it and back with a cookie; the scraper wasn't keeping cookies between redirects. If a real queue holds
+  the request, it stops and shows the last good City data instead.
+
 ## 2026-11-29
 
 ### Added

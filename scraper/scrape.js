@@ -12,6 +12,7 @@ import { facilitySlots } from './facility.js';
 import { weeklySlots } from './weekly.js';
 import { carryOver } from './carry.js';
 import { parseCoachPhil } from './youth.js';
+import { loadPage } from './pmpage.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT_FILE = path.join(ROOT, 'site', 'data', 'schedule.json');
@@ -156,9 +157,8 @@ async function scrapeTournament(site) {
 
 /** Loads a booking page and returns the cookies + anti-forgery token its JSON endpoints need. */
 async function pmSession(pageUrl) {
-  const page = await getText(pageUrl);
-  const cookies = (page.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
-  const token = cheerio.load(await page.text())('input[name="__RequestVerificationToken"]').first().attr('value');
+  const { html, cookies } = await loadPage(pageUrl);
+  const token = cheerio.load(html)('input[name="__RequestVerificationToken"]').first().attr('value');
   if (!token) throw new Error('PerfectMind: anti-forgery token not found');
   return { cookies, token, pageUrl };
 }
