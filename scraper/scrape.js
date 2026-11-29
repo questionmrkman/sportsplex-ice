@@ -288,6 +288,14 @@ export function finalize(slots) {
   return out;
 }
 
+/**
+ * Each source's count is what actually ends up on the page: team calendars list the days around each month twice,
+ * so the number of slots scraped is higher than the number left after de-duplication.
+ */
+export function withCounts(sources, slots) {
+  return sources.map((s) => ({ ...s, count: slots.filter((x) => x.source === s.id).length }));
+}
+
 export async function runScrape({ months = 8, days = 75, write = true } = {}) {
   const status = [];
   const all = [];
@@ -351,13 +359,14 @@ export async function runScrape({ months = 8, days = 75, write = true } = {}) {
     }
   }
 
+  const slots = finalize(all);
   const result = {
     facility: 'Susan Fennell Sportsplex',
     address: '1 Cityview Cir, Brampton, ON',
     timezone: 'America/Toronto',
     generatedAt: new Date().toISOString(),
-    sources: SOURCES.map((s) => status.find((x) => x.id === s.id)),
-    slots: finalize(all),
+    sources: withCounts(SOURCES.map((s) => status.find((x) => x.id === s.id)), slots),
+    slots,
   };
 
   if (write) {

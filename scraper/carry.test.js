@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { carryOver } from './carry.js';
-import { finalize } from './scrape.js';
+import { finalize, withCounts } from './scrape.js';
 
 const slot = (id, source = 'lessons') => ({ id, source, date: '2026-12-01', start: '10:00', end: '11:00', pad: 4, title: 'Skate', team: null, opponent: null });
 const good = {
@@ -32,6 +32,12 @@ test('nothing to carry: no previous file, unknown source, or previous failure wi
   assert.equal(carryOver(null, 'lessons'), null);
   assert.equal(carryOver(good, 'city'), null);
   assert.equal(carryOver({ generatedAt: 'x', sources: [{ id: 'city', ok: false }], slots: [] }, 'city'), null);
+});
+
+test('source counts are taken after repeats are removed', () => {
+  const twice = { source: 'capitals', date: '2026-12-01', start: '10:00', end: '11:00', pad: 2, title: 'Practice', team: 'U10', opponent: null };
+  const slots = finalize([twice, { ...twice }]);
+  assert.deepEqual(withCounts([{ id: 'capitals', ok: true, count: 2 }, { id: 'city', ok: false, count: 0 }], slots).map((s) => s.count), [1, 0]);
 });
 
 test('carried slots keep their ids, so same-looking sessions are not merged', () => {

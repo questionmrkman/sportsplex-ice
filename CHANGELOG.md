@@ -1,5 +1,11 @@
 # Release notes
 
+## 2026-11-29 (4)
+
+### Fixed
+- The footer's slot counts now match what the page shows. Team calendars were counted before repeated listings were
+  removed.
+
 ## 2026-11-29 (3)
 
 ### Changed
