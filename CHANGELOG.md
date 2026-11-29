@@ -1,5 +1,10 @@
 # Release notes
 
+## 2026-11-29 (3)
+
+### Changed
+- Learn to Skate no longer shows the City's "More Info" button text as a registration status.
+
 ## 2026-11-29 (2)
 
 ### Fixed

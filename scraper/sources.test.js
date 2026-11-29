@@ -145,6 +145,11 @@ test('parsePerfectMindCourse expands a course into its Fennell sessions', () => 
   assert.equal(slots[1].detail, 'Session 2 of 2 · Registration closed');
   assert.equal(slots[0].url, 'https://x.test/cal');
 
+  const notOpenYet = parsePerfectMindCourse({ ...course, BookButtonText: 'More Info' }, lessons, cal);
+  assert.equal(notOpenYet[0].detail, 'Session 1 of 2');
+  const open = parsePerfectMindCourse({ ...course, BookButtonText: 'Register Now!' }, lessons, cal);
+  assert.equal(open[0].detail, 'Session 1 of 2 · Register Now');
+
   const elsewhere = { ...course, Location: 'Earnscliffe Recreation Centre', Facility: 'ERC Arena Ice (1) 0:00' };
   assert.deepEqual(parsePerfectMindCourse(elsewhere, lessons, cal), []);
 });

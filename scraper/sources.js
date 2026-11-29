@@ -256,7 +256,9 @@ export function parsePerfectMindCourse(c, site, calendar) {
   if (!isFennell(c.Location) && !isFennell(c.Facility)) return [];
   const title = (c.EventName || '').replace(/\(\s+/g, '(').replace(/\s+/g, ' ').trim();
   const closed = /closed/i.test(c.BookButtonText || '');
-  const status = closed ? 'Registration closed' : (c.BookButtonText || '').replace(/!$/, '').trim();
+  // "More Info" is just the City's button label (e.g. before registration opens), not a status worth showing
+  const button = (c.BookButtonText || '').replace(/!$/, '').trim();
+  const status = closed ? 'Registration closed' : /^more info$/i.test(button) ? '' : button;
   const sessions = c.Occurrences || [];
   const total = c.NumberOfSessions || sessions.length;
 
