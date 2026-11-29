@@ -1,5 +1,5 @@
 // Zero-dependency static server that also keeps schedule.json fresh.
-//   npm start            -> http://localhost:3000
+//   npm start            -> http://localhost:3001
 //   PORT=8080 REFRESH_MINUTES=15 npm start
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -9,7 +9,7 @@ import { runScrape, OUT_FILE } from './scraper/scrape.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.join(ROOT, 'site');
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 3001);
 const REFRESH_MS = Number(process.env.REFRESH_MINUTES || 30) * 60_000;
 
 const TYPES = {

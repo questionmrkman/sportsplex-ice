@@ -7,3 +7,22 @@ site/data/schedule.json
 trigger-worker/node_modules/
 trigger-worker/.wrangler/
 .dev.vars
+
+# --- Standard Ignores ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+.env
+.env.*
+!.env.example
+*.log
+logs/
+dist/
+.vite/
+.wrangler/
+*.local
+

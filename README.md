@@ -22,7 +22,7 @@ Tracks the ice at **Susan Fennell Sportsplex** (Pads 1–4) by combining eleven 
 
 ```bash
 npm install
-npm start          # http://localhost:3000 — scrapes on start, then every 30 min
+npm start          # http://localhost:3001 — scrapes on start, then every 30 min
 ```
 
 Options: `PORT=8080 REFRESH_MINUTES=15 npm start`. One-off scrape: `npm run scrape`. Tests: `npm test`.
